@@ -39,3 +39,12 @@ python linkedin_monitor.py          # LinkedIn summary (uses linkedin_accounts.t
 Notes
 - Model is configurable via `gemini_model` (defaults to `gemini-2.0-flash`).
 - Slack output groups items by category and company, uses short headlines, and deduplicates near-duplicates.
+
+### Local Twitter source
+
+TwitterAPI.io is discontinued. To switch the local monitor, add
+`"twitter_provider": "blipbird"` to your local `config.json` and export
+`BLIPBIRD_API_KEY` separately. Remove the setting to restore legacy routing.
+Each account lookup reads one potentially billable page before filtering to
+ten posts from the past day. The generated config in GitHub Actions does
+not opt in. LinkedIn and notification settings are unchanged.
