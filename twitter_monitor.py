@@ -51,17 +51,22 @@ class TwitterMonitor:
         self.model_name = self.config.get('openai_model', 'gpt-4o')
     
     def fetch_twitter_data(self, username: str) -> List[Tweet]:
-        """Fetch recent tweets from a Twitter username using TwitterAPI.io"""
+        """Read one timeline page with the selected data source."""
         from twitter_api_io_client import TwitterAPIClient
-        
-        api_key = self.config.get('twitterapi_io_key')
-        if not api_key:
-            print("TwitterAPI.io API key not found in config - add 'twitterapi_io_key' to config.json")
-            return []
-        
-        client = TwitterAPIClient(api_key)
-        
-        # Fetch tweets from last 24 hours using TwitterAPI.io
+
+        if self.config.get("twitter_provider") == "blipbird":
+            key = (os.getenv("BLIPBIRD_API_KEY") or "").strip()
+            if not key:
+                print("Set BLIPBIRD_API_KEY for the selected Twitter provider")
+                return []
+            client = TwitterAPIClient(blipbird_api_key=key)
+        else:
+            key = self.config.get("twitterapi_io_key")
+            if not key:
+                print("Missing twitterapi_io_key in config.json")
+                return []
+            client = TwitterAPIClient(key)
+
         tweets_data = client.get_user_tweets(username, hours_back=24, max_results=10)
         
         if not tweets_data:

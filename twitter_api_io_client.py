@@ -11,11 +11,16 @@ from typing import List, Dict, Optional
 import time
 
 class TwitterAPIClient:
-    def __init__(self, api_key: str):
+    def __init__(self, api_key: str = "", *, blipbird_api_key: Optional[str] = None):
         self.api_key = api_key
         self.base_url = "https://api.twitterapi.io"
+        if blipbird_api_key is not None:
+            if not blipbird_api_key.strip():
+                raise ValueError("Missing Blipbird key")
+            self.api_key = blipbird_api_key.strip()
+            self.base_url = "https://api.blipbird.com"
         self.headers = {
-            'X-API-Key': api_key,
+            'X-API-Key': self.api_key,
             'Content-Type': 'application/json'
         }
     
@@ -34,20 +39,24 @@ class TwitterAPIClient:
         try:
             print(f"🕐 Fetching tweets from @{username} [Last {hours_back} hours]")
             
-            # TwitterAPI.io endpoint for user tweets
+            if max_results <= 0:
+                return []
             url = f"{self.base_url}/twitter/user/last_tweets"
             params = {
                 'userName': username,
                 'count': min(max_results, 20)  # TwitterAPI.io returns up to 20 tweets per page
             }
             
-            response = requests.get(url, headers=self.headers, params=params, timeout=30)
+            response = requests.get(url, headers=self.headers, params=params, timeout=30, allow_redirects=False)
             
+            if response.status_code == 410 and self.base_url == "https://api.twitterapi.io":
+                print("TwitterAPI.io shut down (HTTP 410). Check the X source in config.json.")
+                return []
             if response.status_code == 429:
                 print(f"⚠️ Rate limit hit for @{username} - skipping for now")
                 return []
             elif response.status_code == 401:
-                print(f"❌ Authentication failed - check your TwitterAPI.io API key")
+                print(f"❌ Authentication failed - check your configured X data key")
                 return []
             elif response.status_code != 200:
                 print(f"❌ Error fetching tweets for @{username}: {response.status_code} - {response.text}")
@@ -55,11 +64,11 @@ class TwitterAPIClient:
             
             data = response.json()
             
-            if data.get('status') != 'success':
+            if data.get('status') == 'error':
                 print(f"❌ API returned error for @{username}: {data.get('message', 'Unknown error')}")
                 return []
             
-            tweets_data = data.get('data', {}).get('tweets', [])
+            tweets_data = data.get('tweets') or (data.get('data') or {}).get('tweets', [])
             
             if not tweets_data:
                 print(f"ℹ️ No tweets found for @{username}")
@@ -106,6 +115,8 @@ class TwitterAPIClient:
                     }
                 }
                 tweets.append(tweet)
+                if len(tweets) >= max_results:
+                    break
             
             print(f"✅ Fetched {len(tweets)} tweets for @{username} (last {hours_back}h)")
             return tweets
@@ -148,12 +159,12 @@ class TwitterAPIClient:
             params = {
                 'tweet_ids': '1846987139428634858'  # Use a known tweet ID for testing
             }
-            response = requests.get(url, headers=self.headers, params=params, timeout=10)
+            response = requests.get(url, headers=self.headers, params=params, timeout=10, allow_redirects=False)
             
             if response.status_code == 200:
                 data = response.json()
                 if data.get('status') == 'success':
-                    print("✅ TwitterAPI.io connection successful!")
+                    print("✅ X data connection successful!")
                     return True
                 else:
                     print(f"❌ API error: {data.get('message', 'Unknown error')}")
